@@ -1796,6 +1796,13 @@ static int bmi160_acc_get_cps_data(struct i2c_client *client, char *buf,
 	int acc[BMI160_ACC_AXES_NUM] = { 0 };
 	s16 databuf[BMI160_ACC_AXES_NUM] = { 0 };
 	struct bmi160_acc_i2c_data *obj = obj_i2c_data;
+	if (sensor_power == false) {
+		res = bmi160_acc_set_power_mode(client, true);
+		if (res) {
+			GSE_ERR("set power on acc failed.\n");
+			return res;
+		}
+	}
 	res = bmi160_acc_read_data(client, databuf);
 	if (res) {
 		GSE_ERR("read acc data failed.\n");
