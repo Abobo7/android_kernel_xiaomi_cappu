@@ -1219,6 +1219,11 @@ TZ_RESULT KREE_ServGetChunkmemPool(u32 op,
 		return TZ_RESULT_ERROR_OUT_OF_MEMORY;
 	}
 
+	if (tz_cma == NULL) {
+		pr_warn("%s() tz_cma is NULL!\n", __func__);
+		return TZ_RESULT_ERROR_OUT_OF_MEMORY;
+	}
+
 	secure_size = cma_get_size(tz_cma);
 	secure_pages = cma_alloc_large(tz_cma, secure_size / SZ_4K, get_order(SZ_1M));
 	if (secure_pages == NULL) {

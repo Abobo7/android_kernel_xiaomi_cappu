@@ -1587,6 +1587,11 @@ int _trigger_display_interface(int blocking, void *callback, unsigned int userda
 		cmdqRecDumpCommand(pgc->cmdq_handle_config);
 	}
 
+	if (primary_display_cmdq_enabled() && pgc->cmdq_handle_config) {
+		cmdqRecBackupUpdateSlot(pgc->cmdq_handle_config, pgc->cur_config_fence,
+					disp_sync_get_present_timeline_id(), gPresentFenceIndex);
+	}
+
 	if (_should_flush_cmdq_config_handle())
 		_cmdq_flush_config_handle(blocking, callback, userdata);
 
@@ -2622,7 +2627,15 @@ static int _present_fence_release_worker_thread(void *data)
 			}
 
 			_primary_path_lock(__func__);
-			fence_increment = gPresentFenceIndex - layer_info->timeline->value;
+			{
+				unsigned int committed_pf_idx = gPresentFenceIndex;
+				if (primary_display_cmdq_enabled() && pgc->cur_config_fence) {
+					cmdqBackupReadSlot(pgc->cur_config_fence,
+							   disp_sync_get_present_timeline_id(),
+							   &committed_pf_idx);
+				}
+				fence_increment = committed_pf_idx - layer_info->timeline->value;
+			}
 			if (fence_increment > 0) {
 			#ifdef CONFIG_MTK_SYNC
 				timeline_inc(layer_info->timeline, fence_increment);
@@ -3562,6 +3575,20 @@ static int _ovl_fence_release_callback(uint32_t userdata)
 
 	/* async callback,need to check if it is still decouple */
 	_primary_path_lock(__func__);
+#ifdef CONFIG_MTK_SYNC
+	if (primary_display_cmdq_enabled() && pgc->cur_config_fence) {
+		unsigned int committed_pf_idx = 0;
+		disp_sync_info *pf_info = _get_sync_info(primary_session_id,
+							 disp_sync_get_present_timeline_id());
+		cmdqBackupReadSlot(pgc->cur_config_fence,
+				   disp_sync_get_present_timeline_id(), &committed_pf_idx);
+		if (pf_info && pf_info->timeline) {
+			int pf_inc = committed_pf_idx - pf_info->timeline->value;
+			if (pf_inc > 0)
+				timeline_inc(pf_info->timeline, pf_inc);
+		}
+	}
+#endif
 	if (_is_decouple_mode(pgc->session_mode) && userdata == DISP_SESSION_DECOUPLE_MODE) {
 		static cmdqRecHandle cmdq_handle;
 

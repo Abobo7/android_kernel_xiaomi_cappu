@@ -861,7 +861,7 @@ static int  mtk_uart_init_bt_lpm(void)
 
 	if (ret  < 0) {
 		printk(KERN_ERR "Couldn't acquire BT_HOST_WAKE IRQ");
-		gpio_free(bt_lpm_pdata.bt_host_wake_irq);
+		gpio_free(bt_lpm_pdata.bt_host_wake_gpio);
 	}
 
 	/* get device wake gpio */
@@ -2605,7 +2605,8 @@ static int mtk_uart_probe(struct platform_device *pdev)
 #endif
 
 #ifdef MTK_BCM_BT_LPM
-	mtk_uart_init_bt_lpm();
+	if (uart == bcm_bt_port)
+		mtk_uart_init_bt_lpm();
 #endif
 
 	return err;
