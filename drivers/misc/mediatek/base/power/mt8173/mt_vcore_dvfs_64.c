@@ -156,7 +156,7 @@ static struct kobj_attribute _name##_attr = {	\
 
 #define vcorefs_emerg(fmt, args...)	pr_emerg(fmt, ##args)
 #define vcorefs_alert(fmt, args...)	pr_alert(fmt, ##args)
-#define vcorefs_crit(fmt, args...)	pr_crit(fmt, ##args)
+#define vcorefs_crit(fmt, args...)	pr_debug(fmt, ##args)
 #define vcorefs_err(fmt, args...)	pr_err(fmt, ##args)
 #define vcorefs_warn(fmt, args...)	pr_warn(fmt, ##args)
 #define vcorefs_notice(fmt, args...)	pr_notice(fmt, ##args)
@@ -701,7 +701,7 @@ static int vcorefs_kthread(void *data)
 			if (r == 0)
 				break;
 		}
-		msleep(3000);
+		msleep_interruptible(3000);
 	}
 
 	return 0;
@@ -767,7 +767,7 @@ static int late_init_to_lowpwr_opp(void)
 
 	kick_dvfs_by_index(pwrctrl, KR_LATE_INIT, pwrctrl->kr_oppi_map[KR_LATE_INIT]);
 
-	if (dtcm_ready == 0 || md32_mobile_log_ready == 0) {
+	if (pwrctrl->kr_oppi_map[KR_LATE_INIT] != curr_opp_index && (dtcm_ready == 0 || md32_mobile_log_ready == 0)) {
 		r = create_vcorefs_kthread();	/* for polling MD32 is ready */
 		if (r) {
 			vcorefs_err("FAILED TO CREATE KTHREAD (%d)\n", r);

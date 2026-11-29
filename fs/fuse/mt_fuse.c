@@ -421,7 +421,8 @@ static const struct file_operations fuseio_seq_debug_fops = {
 
 void fuse_iolog_init(void)
 {
-	int ret;
+	int ret = 0;
+	if (1) { (void)ret; (void)fuse_iolog_watch; (void)fuseio_seq_debug_fops; return; }
 
 	fuse_iolog_buf = kmalloc(FUSE_IOLOG_BUFLEN, GFP_NOFS);
 	fuse_iolog = kmalloc_array(FUSE_IOLOG_MAX, sizeof(struct fuse_proc_info), GFP_NOFS);

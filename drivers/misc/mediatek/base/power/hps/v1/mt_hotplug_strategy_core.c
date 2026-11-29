@@ -52,7 +52,7 @@ static int _hps_task_main(void *data)
 
 		/* hps_debug("before schedule, cnt:%08d\n", cnt++); */
 
-		wait_event_timeout(hps_ctxt.wait_queue,
+		wait_event_interruptible_timeout(hps_ctxt.wait_queue,
 			atomic_read(&hps_ctxt.is_ondemand) != 0,
 			msecs_to_jiffies(HPS_TIMER_INTERVAL_MS));
 

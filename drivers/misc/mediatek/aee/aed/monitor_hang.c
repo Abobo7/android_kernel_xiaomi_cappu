@@ -463,10 +463,9 @@ static int hang_detect_thread(void *arg)
 				hang_detect_counter = hd_timeout + 4;
 				hd_detect_enabled = 0;
 			}
-			LOGE("[Hang_Detect] hang_detect disabled.\n");
 		}
 
-		msleep((HD_INTER) * 1000);
+		msleep_interruptible((HD_INTER) * 1000);
 	}
 	return 0;
 }

@@ -161,7 +161,12 @@ TZ_RESULT KREE_ServSemaphoreDown(u32 op, u8 param[REE_SERVICE_BUFFER_SIZE])
 	in = (unsigned long *) &param[0];
 	sema = (struct semaphore *)*in;
 
-	down(sema);
+	if (current->flags & PF_KTHREAD) {
+		while (down_interruptible(sema) != 0)
+			;
+	} else {
+		down(sema);
+	}
 
 	return TZ_RESULT_SUCCESS;
 }

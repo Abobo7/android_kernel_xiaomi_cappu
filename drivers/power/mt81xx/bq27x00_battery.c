@@ -1006,7 +1006,7 @@ static void bq27x00_update(struct bq27x00_device_info *di)
 			di->charge_design_full = bq27x00_battery_read_dcap(di);
 	}
 
-	dev_info(di->dev, "BQ27x00 gauge information: energy=%d, time_to_empty =%d, time_to_empty_avg =%d, time_to_full =%d,\
+	dev_dbg(di->dev, "BQ27x00 gauge information: energy=%d, time_to_empty =%d, time_to_empty_avg =%d, time_to_full =%d,\
 		charge_full =%d, health=%d, temperature=%d, bat_soc=%d, bat_ufsoc=%d, bat_curr=%d, nac=%d\n", cache.energy, cache.time_to_empty,
 		cache.time_to_empty_avg, cache.time_to_full, cache.charge_full, cache.health, cache.temperature, cache.bat_soc,  cache.bat_ufsoc,
 		cache.bat_curr, cache.nac);
@@ -2402,8 +2402,8 @@ static int dump_register_fgadc(void *data)
 	unsigned int reg1[60];
 	unsigned int reg2[10];
 
-	if (bq27x00_di == NULL)
-		return -EINVAL;
+	if (bq27x00_di == NULL || 1)
+		return 0;
 
 	control_status = control_cmd_read(bq27x00_di, CONTROL_STATUS_SUBCMD);
 	printk(" BQ27x00  fuelgauge control status value %d\n", control_status);

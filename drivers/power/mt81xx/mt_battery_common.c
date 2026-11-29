@@ -72,7 +72,7 @@ struct battery_common_data g_bat;
 /* ////////////////////////////////////////////////////////////////////////////// */
 /* Battery Logging Entry */
 /* ////////////////////////////////////////////////////////////////////////////// */
-int Enable_BATDRV_LOG = BAT_LOG_CRTI;
+int Enable_BATDRV_LOG = 0;
 char proc_bat_data[32];
 
 /* ///////////////////////////////////////////////////////////////////////////////////////// */
@@ -2676,7 +2676,7 @@ int bat_thread_kthread(void *x)
 
 		mutex_unlock(&bat_mutex);
 
-		ret = wait_event_hrtimeout(bat_thread_wq, atomic_read(&bat_thread_wakeup), ktime);
+		ret = wait_event_interruptible_hrtimeout(bat_thread_wq, atomic_read(&bat_thread_wakeup), ktime);
 		if (ret == -ETIME)
 			bat_meter_timeout = true;
 		else

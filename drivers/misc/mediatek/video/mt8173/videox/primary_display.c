@@ -550,7 +550,7 @@ static int _disp_primary_path_idle_detect_thread(void *data)
 	int ret = 0;
 
 	while (1) {
-		msleep(500);	/* 0.5s trigger once */
+		msleep_interruptible(500);	/* 0.5s trigger once */
 		/*DISPMSG("[ddp_idle]_disp_primary_path_idle_detect start\n"); */
 
 		if (gSkipIdleDetect || atomic_read(&isDdp_Idle) == 1) {	/* skip is already in idle mode */
@@ -2006,7 +2006,7 @@ static int primary_display_esd_check_worker_kthread(void *data)
 		}
 #else
 		wait_event_interruptible(esd_check_task_wq, atomic_read(&esd_check_task_wakeup));
-		msleep(2000);	/* esd check every 2s */
+		msleep_interruptible(2000);	/* esd check every 2s */
 #ifdef DISP_SWITCH_DST_MODE
 		_primary_path_switch_dst_lock();
 #endif
