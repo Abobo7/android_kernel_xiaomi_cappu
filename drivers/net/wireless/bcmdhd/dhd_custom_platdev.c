@@ -47,12 +47,12 @@
 
 #include <linux/of_gpio.h>
 
+#include <linux/cred.h>
 #include <linux/fcntl.h>
 #include <linux/fs.h>
 #include <mt-plat/mtk_rtc.h>
 
-
-
+#define WIFI_NVDATA_FILE_NAME  "/nvdata/APCFG/APRDEB/WIFI"
 #define WIFI_NVRAM_FILE_NAME   "/data/nvram/APCFG/APRDEB/WIFI"
 #define WIFI_MAC_OFFSET 4
 extern void *dhd_os_open_image(char *filename);
@@ -579,33 +579,57 @@ static int __init dhd_mac_addr_setup(char *str)
 }
 
 
+static bool brcm_mac_nvram_loaded;
+
 void dhd_wifi_init_mac_addr(void)
 {
-	char mac_tmp[18];
+	unsigned char mac_tmp[IFHWADDRLEN];
+	const struct cred *old_cred = NULL;
+	struct cred *kcred;
 	void *filep;
 	int len = 0;
 	int i;
 
-	memset(mac_tmp, 0, 18);
-	filep = dhd_os_open_image(WIFI_NVRAM_FILE_NAME);
+	if (brcm_mac_nvram_loaded)
+		return;
+
+	memset(mac_tmp, 0, sizeof(mac_tmp));
+	kcred = prepare_kernel_cred(NULL);
+	if (kcred)
+		old_cred = override_creds(kcred);
+
+	filep = dhd_os_open_image(WIFI_NVDATA_FILE_NAME);
 	if (!filep)
-		BCM_ERROR("%s: open error\n", __FUNCTION__);
+		filep = dhd_os_open_image(WIFI_NVRAM_FILE_NAME);
 
-	len = dhd_os_get_image_block_seek((char *)mac_tmp, 6, filep, WIFI_MAC_OFFSET);
-	if (len < 6)
-		BCM_ERROR("MAC address read error len=%d\n", len);
-	for (i = 0; i < 6; i++) {
-		brcm_mac_addr[i] = (u8)mac_tmp[i];
+	if (filep) {
+		len = dhd_os_get_image_block_seek((char *)mac_tmp, IFHWADDRLEN,
+						  filep, WIFI_MAC_OFFSET);
+		dhd_os_close_image(filep);
 	}
 
-	/* if wifi MAC is invaild, just do forced conversion for normal use */
+	if (kcred) {
+		revert_creds(old_cred);
+		put_cred(kcred);
+	}
+
+	if (len < IFHWADDRLEN ||
+	    ((mac_tmp[0] | mac_tmp[1] | mac_tmp[2] |
+	      mac_tmp[3] | mac_tmp[4] | mac_tmp[5]) == 0)) {
+		BCM_ERROR("%s: NVRAM MAC not ready yet (len=%d)\n",
+			  __FUNCTION__, len);
+		return;
+	}
+
+	for (i = 0; i < IFHWADDRLEN; i++)
+		brcm_mac_addr[i] = mac_tmp[i];
+
 	if (brcm_mac_addr[0] & 0x03) {
-		BCM_ERROR("%s: bad mac address, first byte is %2x\n", __FUNCTION__, brcm_mac_addr[0]);
+		BCM_ERROR("%s: bad mac address, first byte is %02x\n",
+			  __FUNCTION__, brcm_mac_addr[0]);
 		brcm_mac_addr[0] &= 0xFC;
-		BCM_ERROR("%s: mac address after conversion, first byte is %2x\n", __FUNCTION__, brcm_mac_addr[0]);
 	}
-	dhd_os_close_image(filep);
-
+	brcm_mac_nvram_loaded = true;
 }
 
 static int dhd_wifi_get_mac_addr(unsigned char *buf)
@@ -614,16 +638,17 @@ static int dhd_wifi_get_mac_addr(unsigned char *buf)
 
 	if (!buf)
 		return -EFAULT;
-	dhd_wifi_init_mac_addr();
 
-	if ((brcm_mac_addr[4] == 0) && (brcm_mac_addr[5] == 0)) {
+	dhd_wifi_init_mac_addr();
+	memcpy(buf, brcm_mac_addr, IFHWADDRLEN);
+
+	if (!brcm_mac_nvram_loaded && (buf[4] == 0) && (buf[5] == 0)) {
 		prandom_seed((uint) jiffies);
 		rand_mac = prandom_u32();
-		brcm_mac_addr[3] = (unsigned char) rand_mac;
-		brcm_mac_addr[4] = (unsigned char) (rand_mac >> 8);
-		brcm_mac_addr[5] = (unsigned char) (rand_mac >> 16);
+		buf[3] = (unsigned char) rand_mac;
+		buf[4] = (unsigned char) (rand_mac >> 8);
+		buf[5] = (unsigned char) (rand_mac >> 16);
 	}
-	memcpy(buf, brcm_mac_addr, IFHWADDRLEN);
 	return 0;
 }
 
