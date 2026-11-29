@@ -51,7 +51,7 @@ static struct regulator *g_reg_vgpu;
 /**************************************************
 * GPU DVFS touch boost feature
 ***************************************************/
-#define MT_GPUFREQ_INPUT_BOOST
+/* #define MT_GPUFREQ_INPUT_BOOST */
 
 #if defined(CONFIG_MTK_BATTERY_PROTECT)
 /**************************************************
@@ -143,9 +143,7 @@ static unsigned int mt_gpufreq_fixed_voltage;
 
 static unsigned int mt_gpufreq_volt_enable_state;
 
-#ifdef MT_GPUFREQ_INPUT_BOOST
 static unsigned int mt_gpufreq_input_boost_state = 0;
-#endif
 
 static bool         g_limited_thermal_ignore_state;
 
@@ -1254,6 +1252,12 @@ EXPORT_SYMBOL(mt_gpufreq_get_cur_volt);
 void mt_gpufreq_input_boost_notify_registerCB(gpufreq_input_boost_notify pCB)
 {
 	g_pGpufreq_input_boost_notify = pCB;
+}
+EXPORT_SYMBOL(mt_gpufreq_input_boost_notify_registerCB);
+#else
+void mt_gpufreq_input_boost_notify_registerCB(gpufreq_input_boost_notify pCB)
+{
+	(void)pCB;
 }
 EXPORT_SYMBOL(mt_gpufreq_input_boost_notify_registerCB);
 #endif
