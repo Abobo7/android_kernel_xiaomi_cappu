@@ -7862,20 +7862,29 @@ static void dhdsdio_disconnect(void *ptr)
 static int dhdsdio_suspend(void *context)
 {
 	int ret = 0;
-
 	dhd_bus_t *bus = (dhd_bus_t *) context;
 	int wait_time = 0;
+	uint wd_ms = dhd_watchdog_ms ? dhd_watchdog_ms : 10;
+
 	if (bus->idletime > 0) {
-		wait_time = msecs_to_jiffies(bus->idletime * dhd_watchdog_ms);
+		wait_time = msecs_to_jiffies((bus->idletime + 3) * wd_ms);
 	}
 
-	ret = dhd_os_check_wakelock(bus->dhd);
+	ret = dhd_os_check_wakelock_all(bus->dhd);
 	if ((!ret) && (bus->dhd->up)) {
-		if (wait_event_timeout(bus->bus_sleep, bus->sleeping, wait_time)
-		    == 0) {
-			if (!bus->sleeping) {
-				return 1;
-			}
+		DHD_OS_WAKE_LOCK_WAIVE(bus->dhd);
+		if (!bus->sleeping) {
+			dhd_os_sdlock(bus->dhd);
+			if (!bus->sleeping && dhdsdio_bussleep(bus, TRUE) != BCME_BUSY)
+				dhd_os_wd_timer(bus->dhd, 0);
+			dhd_os_sdunlock(bus->dhd);
+		}
+		if (!bus->sleeping && wait_time > 0) {
+			wait_event_timeout(bus->bus_sleep, bus->sleeping, wait_time);
+		}
+		DHD_OS_WAKE_LOCK_RESTORE(bus->dhd);
+		if (!bus->sleeping) {
+			return 1;
 		}
 	}
 	return ret;

@@ -4146,8 +4146,8 @@ static unsigned int _calc_new_opp_idx(struct mt_cpu_dvfs *p, int new_opp_idx)
 		cpufreq_dbg("%s(): for ptpod init, idx = %d\n", __func__, new_opp_idx);
 	}
 
-	/* for early suspend */
-	if (p->dvfs_disable_by_early_suspend) {
+	/* for early suspend: cap ceiling at normal_max_opp (1105 MHz / 850 mV), allow 507 MHz */
+	if (p->dvfs_disable_by_early_suspend && new_opp_idx < p->idx_normal_max_opp) {
 		new_opp_idx = p->idx_normal_max_opp;
 		cpufreq_dbg("%s(): for early suspend, idx = %d\n", __func__, new_opp_idx);
 	}
@@ -4567,9 +4567,11 @@ static void _mt_cpufreq_lcm_status_switch(int onoff)
 				policy = cpufreq_cpu_get(p->cpu_id);
 
 				if (policy) {
-					cpufreq_driver_target(
-						policy,
-						cpu_dvfs_get_normal_max_freq(p), CPUFREQ_RELATION_L);
+					if (p->idx_opp_tbl < p->idx_normal_max_opp) {
+						cpufreq_driver_target(
+							policy,
+							cpu_dvfs_get_normal_max_freq(p), CPUFREQ_RELATION_L);
+					}
 					cpufreq_cpu_put(policy);
 				}
 #endif

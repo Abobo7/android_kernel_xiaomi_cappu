@@ -8314,19 +8314,24 @@ static s32 wl_setup_wiphy(struct wireless_dev *wdev,
 	wdev->wiphy->flags |= WIPHY_FLAG_SUPPORTS_TDLS;
 #endif
 
-#if defined(CONFIG_PM) && defined(WL_CFG80211_P2P_DEV_IF)
+#if defined(CONFIG_PM)
 	/*
 	 * From linux-3.10 kernel, wowlan packet filter is mandated to avoid the
-	 * disconnection of connected network before suspend. So a dummy wowlan
-	 * filter is configured for kernels linux-3.8 and above.
+	 * disconnection of connected network before suspend. Populate both wowlan
+	 * capability and default wowlan_config (any=true) so wiphy_suspend() never
+	 * calls cfg80211_leave_all() -> wl_cfg80211_disconnect(Reason 3) on suspend.
 	 */
-
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(3, 11, 0))
 	wdev->wiphy->wowlan = &brcm_wowlan_support;
+	if (!wdev->wiphy->wowlan_config) {
+		wdev->wiphy->wowlan_config = kzalloc(sizeof(*wdev->wiphy->wowlan_config), GFP_KERNEL);
+		if (wdev->wiphy->wowlan_config)
+			wdev->wiphy->wowlan_config->any = true;
+	}
 #else
 	wdev->wiphy->wowlan.flags = WIPHY_WOWLAN_ANY;
 #endif				/* LINUX_VERSION_CODE >= KERNEL_VERSION(3, 11, 10) */
-#endif				/* CONFIG_PM && WL_CFG80211_P2P_DEV_IF */
+#endif				/* CONFIG_PM */
 
 	WL_DBG(("Registering custom regulatory)\n"));
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(3, 14, 0))

@@ -1408,10 +1408,14 @@ static ssize_t store_Charging_Enable(struct device *dev, struct device_attribute
 		return size;
 	}
 
-	if (charging_enable == 1)
+	if (charging_enable == 1) {
 		g_cmd_hold_charging = false;
-	else if (charging_enable == 0)
+		if (BMT_status.charger_exist)
+			wake_lock(&battery_suspend_lock);
+	} else if (charging_enable == 0) {
 		g_cmd_hold_charging = true;
+		wake_unlock(&battery_suspend_lock);
+	}
 	wake_up_bat_update_meter();
 	battery_log(BAT_LOG_CRTI, "hold charging = %d\n", g_cmd_hold_charging);
 	return size;
@@ -1739,7 +1743,22 @@ static void battery_update(struct battery_data *bat_data)
 		    BMT_status.UI_SOC, resetBatteryMeter);
 
 	mt_battery_update_EM(bat_data);
-	power_supply_changed(bat_psy);
+	{
+		static int prev_soc = -1, prev_status = -1, prev_health = -1, prev_present = -1, prev_temp = -999;
+		bool state_changed = (prev_soc != bat_data->BAT_CAPACITY) ||
+		                     (prev_status != bat_data->BAT_STATUS) ||
+		                     (prev_health != bat_data->BAT_HEALTH) ||
+		                     (prev_present != bat_data->BAT_PRESENT) ||
+		                     (abs(prev_temp - bat_data->BAT_TEMP) >= 2);
+		if (state_changed || BMT_status.charger_exist) {
+			prev_soc = bat_data->BAT_CAPACITY;
+			prev_status = bat_data->BAT_STATUS;
+			prev_health = bat_data->BAT_HEALTH;
+			prev_present = bat_data->BAT_PRESENT;
+			prev_temp = bat_data->BAT_TEMP;
+			power_supply_changed(bat_psy);
+		}
+	}
 }
 
 #endif
@@ -2438,7 +2457,7 @@ static void mt_battery_charger_detect_check(void)
 
 	if (upmu_is_chr_det() == true) {
 
-		if (!BMT_status.charger_exist)
+		if (!BMT_status.charger_exist && !g_cmd_hold_charging)
 			wake_lock(&battery_suspend_lock);
 
 		BMT_status.charger_exist = true;
@@ -2648,6 +2667,7 @@ void BAT_thread(void)
 /* ///////////////////////////////////////////////////////////////////////////////////////// */
 /* // Internal API */
 /* ///////////////////////////////////////////////////////////////////////////////////////// */
+extern bool mt_cpufreq_earlysuspend_status_get(void);
 int bat_thread_kthread(void *x)
 {
 	ktime_t ktime = ktime_set(3, 0);	/* 10s, 10* 1000 ms */
@@ -2686,8 +2706,15 @@ int bat_thread_kthread(void *x)
 			 __func__, ret == -ETIME ? "timer" : "event",
 			 atomic_read(&bat_thread_wakeup));
 
-		if (!fg_battery_shutdown)
-			ktime = ktime_set(BAT_TASK_PERIOD, 0);	/* 10s, 10* 1000 ms */
+		if (!fg_battery_shutdown) {
+			unsigned int period = BAT_TASK_PERIOD;
+			if (!BMT_status.charger_exist &&
+			    BMT_status.UI_SOC == BMT_status.SOC &&
+			    BMT_status.UI_SOC > 15 &&
+			    mt_cpufreq_earlysuspend_status_get())
+				period = BAT_TASK_PERIOD * 3;
+			ktime = ktime_set(period, 0);
+		}
 
 		if (chr_wake_up_bat == true) {	/* for charger plug in/ out */
 

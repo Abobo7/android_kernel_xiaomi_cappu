@@ -1011,9 +1011,14 @@ static void bq27x00_update(struct bq27x00_device_info *di)
 		cache.time_to_empty_avg, cache.time_to_full, cache.charge_full, cache.health, cache.temperature, cache.bat_soc,  cache.bat_ufsoc,
 		cache.bat_curr, cache.nac);
 
-	if ((memcmp(&di->cache, &cache, sizeof(cache)) != 0) && (gauge_firmware_load_flag == 0)) {
+	if (memcmp(&di->cache, &cache, sizeof(cache)) != 0) {
+		bool notify = (di->cache.capacity != cache.capacity) ||
+		              (di->cache.flags != cache.flags) ||
+		              (di->cache.health != cache.health) ||
+		              (abs(di->cache.temperature - cache.temperature) >= 10);
 		di->cache = cache;
-		power_supply_changed(&di->bat);
+		if (notify && (gauge_firmware_load_flag == 0))
+			power_supply_changed(&di->bat);
 	}
 	di->last_update = jiffies;
 }
